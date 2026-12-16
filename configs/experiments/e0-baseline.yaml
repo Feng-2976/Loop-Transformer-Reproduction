@@ -1,0 +1,29 @@
+experiment_id: e0-baseline
+
+task:
+  name: modular-operation-composition
+  num_symbols: 32
+  num_operations: 4
+  max_steps: 4
+  train_examples: 6000
+  validation_examples: 256
+  test_examples: 256
+  task_seed: 20261216
+
+model:
+  name: standard-transformer
+  d_model: 128
+  n_heads: 4
+  n_layers: 4
+  ffn_dim: 512
+  max_sequence_length: 6
+  dropout: 0.1
+
+training:
+  seeds: [0, 1, 2]
+  batch_size: 64
+  max_steps: 3000
+  learning_rate: 0.0003
+  weight_decay: 0.01
+  grad_clip: 1.0
+  eval_interval: 250
