@@ -1,5 +1,147 @@
-# 大模型技术基础课程期末项目
+# 门控循环 Transformer 的小型机制复现与稳定性分析
 
-本仓库用于课程期末项目，目前处于选题阶段。
+大模型技术基础课程期末项目。项目处于**初步建设阶段**，已确定选题和实验边界，尚未开始正式实验。
 
-课程作业要求见 [`temp/2026大模型技术基础课程大作业.docx`](temp/2026大模型技术基础课程大作业.docx)。
+## 组员与分工
+
+> 四个成员槽位的主责已经划分；提交前请填入真实姓名、学号和 GitHub 账号，并随实际协作情况更新本表。不根据代号推测成员身份。
+
+| 姓名 | 学号 | GitHub 账号 | 主责角色 | 负责模块与交付 |
+| --- | --- | --- | --- | --- |
+| 成员 A（姓名待填） | 待填写 | 待填写 | 模型与机制 | 标准 Transformer 基线、共享层循环、门控写回及机制正确性测试 |
+| 成员 B（姓名待填） | 待填写 | 待填写 | 数据与训练 | 合成任务生成与划分、训练流程、配置加载、随机种子和日志 |
+| 成员 C（姓名待填） | 待填写 | 待填写 | 实验与稳定性 | 预算核算、评价与统计、循环与门控诊断、多种子复验 |
+| 成员 D（姓名待填） | 待填写 | 待填写 | 工程与交付 | 测试与 CI、实验记录与可视化、复现文档、演示与提交检查 |
+
+主责成员对该模块的最终结果负责，同时参与联调、交叉检查和文档审阅。任务较大时，由主责成员在 Issue 中拆分并邀请其他成员协作，不把模块变成互不检查的独立部分。
+
+## 选题背景
+
+循环 Transformer 通过重复执行共享参数的模块，在不增加唯一参数数量的情况下增加有效计算深度。智谱在 [GLM-5.4](https://z.ai/blog/glm-5.4) 中采用了 Loop Transformer，将预训练基座中的一组中间层循环执行两轮，并使用逐 token 门控控制每次更新的写回比例。
+
+本项目面向单张 8GB 显存 RTX 4070 和 3–4 周课程周期，复现小型模型上的循环计算与门控更新机制，并研究参数规模、计算成本、任务表现和训练稳定性之间的关系。文献调研、官方口径和资料入口见 [references/research-notes.md](references/research-notes.md)。
+
+## 项目边界
+
+### 核心任务
+
+1. 复现 Loop Transformer 的共享层循环与门控更新机制。
+2. 将 Loop Transformer 与普通 Transformer、独立权重展开模型及训练预算匹配模型进行对比实验。
+
+### 研究问题
+
+- 相同参数规模下，增加共享层循环能否提升需要多步计算的任务表现？
+- 与有效深度和计算量接近的展开模型相比，权重共享会损失多少性能、节省多少参数？
+- 门控更新能否降低迭代过程中的数值波动，并让后续循环产生有效修正？
+- 循环带来的表现提升需要付出多少训练和推理成本？
+
+### 暂不纳入核心范围
+
+- 复现 GLM-5.4 的完整训练流程、模型权重或大规模评测结果。
+- 稀疏注意力索引复用等大规模推理系统实现。
+- 自适应停止等尚未纳入基础版本的复杂机制。
+
+完整实验口径和阶段产出见 [docs/project-plan.md](docs/project-plan.md)。
+
+## 实验设计概览
+
+| 模型 | 作用 |
+| --- | --- |
+| 普通 Transformer | 参数规模接近的基线 |
+| 门控循环模型 | 共享中间层并循环 1、2、4 轮 |
+| 无门控循环模型 | 验证门控写回的作用 |
+| 独立权重展开模型 | 在相近有效深度与计算量下检验权重共享的代价和收益 |
+| 训练预算匹配模型 | 在相近训练计算预算下比较循环与其他计算分配方式 |
+
+主要指标包括任务表现、按难度分层的表现、参数量、训练与推理计算量、实际耗时、显存、隐藏状态范数、梯度稳定性和门控分布。所有实验需要固定随机种子并至少重复三次。
+
+## 仓库结构
+
+```text
+.
+├── .github/                 # CI、Issue 表单与 PR 模板
+├── configs/                 # 实验配置，当前为目录约定
+├── docs/                    # 项目方案与协作说明
+├── experiments/             # 实验脚本与结果索引，当前为目录约定
+├── references/              # 文献调研与资料入口
+├── src/loop_transformer/    # Python 包，当前仅包含最小版本入口
+├── temp/                    # 课程要求原件
+├── tests/                   # 自动化测试
+├── CONTRIBUTING.md          # 协作流程与提交规范
+├── LICENSE                  # MIT 许可证
+└── pyproject.toml           # 依赖、打包与工具配置
+```
+
+## 环境依赖与安装
+
+需要 Python 3.10 或更高版本。运行时依赖为 PyTorch 2.3 或更高版本、NumPy 和 PyYAML，开发工具包括 pytest、Ruff 和 pre-commit。
+
+### Windows PowerShell
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+pre-commit install
+```
+
+Linux 或 macOS 激活虚拟环境的命令为 `source .venv/bin/activate`。
+
+NVIDIA 显卡建议根据驱动和 CUDA 版本，从 [PyTorch 官方安装页面](https://pytorch.org/get-started/locally/) 选择对应命令安装 GPU 版。安装后检查显卡是否可用：
+
+```bash
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
+
+## 开发与检查
+
+当前已提供首版模运算操作复合任务、标准 Transformer 基线及最小训练/评测命令。循环模型和正式对照将在后续阶段加入。
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+```
+
+运行最小基线流程：
+
+```bash
+python -m loop_transformer.train --config configs/experiments/e0-baseline-smoke.yaml
+```
+
+该命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式基线配置为 `configs/experiments/e0-baseline.yaml`，在完成任务诊断和代码提交后再运行。
+
+提交代码前安装的 pre-commit 钩子会自动执行代码检查与格式化。团队分支、提交和实验记录要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 实验结果
+
+尚未开始实验。完成实验后应在本节或独立报告 Markdown 文件中记录环境、配置、随机种子、命令、原始指标、平均值与波动、图表和结论，并提供对应提交哈希。
+
+## 当前进度
+
+- [x] 确定选题与项目边界
+- [x] 完成初步文献调研
+- [x] 建立仓库协作规范与 Issue/PR 模板
+- [x] 配置基础代码质量工具与持续集成
+- [x] 明确四个成员槽位的主责分工
+- [x] 确定首版模运算操作复合任务与小模型基线配置
+- [x] 实现标准 Transformer 基线与最小训练/评测流程
+- [x] 完成首版任务可学习性诊断
+- [ ] 补全组员姓名、学号与 GitHub 账号（分工已明确）
+- [ ] 建立远端公开仓库并配置主分支保护
+- [ ] 运行三种子的正式基线
+- [ ] 实现共享层循环、门控写回与独立权重展开对照
+- [ ] 完成对比实验、稳定性分析和结果可视化
+- [ ] 补充最终运行命令、实验结果、许可证来源和贡献记录
+
+## 参考资料
+
+- [GLM-5.4: Toward Generalized Coding with Our First Loop Transformer](https://z.ai/blog/glm-5.4)
+- [Universal Transformers](https://arxiv.org/abs/1807.03819)
+- [Looped Transformers as Programmable Computers](https://arxiv.org/abs/2301.13196)
+- [Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach](https://arxiv.org/abs/2502.05171)
+- [详细调研笔记](references/research-notes.md)
+- [课程大作业要求原件](temp/2026大模型技术基础课程大作业.docx)
+
+仅当确认仓库为公开仓库并推送至 GitHub 后，再将仓库链接提交到课程 Moodle 平台。
