@@ -96,7 +96,7 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
 ## 开发与检查
 
-当前已提供首版模运算操作复合任务、标准 Transformer 基线及最小训练/评测命令。循环模型和正式对照将在后续阶段加入。
+当前已提供首版模运算操作复合任务、标准 Transformer 基线、共享层循环的直接写回/逐 token 门控写回模型及最小训练/评测命令。独立权重展开、训练预算匹配模型和正式对照将在后续阶段加入。
 
 ```bash
 ruff check .
@@ -110,7 +110,14 @@ pytest
 python -m loop_transformer.train --config configs/experiments/e0-baseline-smoke.yaml
 ```
 
-该命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式基线配置为 `configs/experiments/e0-baseline.yaml`，在完成任务诊断和代码提交后再运行。
+循环机制的最小验证命令：
+
+```bash
+python -m loop_transformer.train --config configs/experiments/e1-direct-loop-smoke.yaml
+python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smoke.yaml
+```
+
+命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式配置包括基线 `e0-baseline.yaml`、直接写回 `e1-direct-loop.yaml` 和门控写回 `e1-gated-loop.yaml`；正式实验在完成额外对照和控制量检查后启动。
 
 提交代码前安装的 pre-commit 钩子会自动执行代码检查与格式化。团队分支、提交和实验记录要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
@@ -128,10 +135,13 @@ python -m loop_transformer.train --config configs/experiments/e0-baseline-smoke.
 - [x] 确定首版模运算操作复合任务与小模型基线配置
 - [x] 实现标准 Transformer 基线与最小训练/评测流程
 - [x] 完成首版任务可学习性诊断
+- [x] 实现中间共享层循环、直接写回与逐 token 门控写回
+- [x] 完成循环/门控机制测试与 GPU 冒烟验证
 - [ ] 补全组员姓名、学号与 GitHub 账号（分工已明确）
 - [ ] 建立远端公开仓库并配置主分支保护
 - [ ] 运行三种子的正式基线
-- [ ] 实现共享层循环、门控写回与独立权重展开对照
+- [ ] 实现独立权重展开与训练预算匹配模型
+- [ ] 运行直接写回与门控写回的三种子正式对照
 - [ ] 完成对比实验、稳定性分析和结果可视化
 - [ ] 补充最终运行命令、实验结果、许可证来源和贡献记录
 
