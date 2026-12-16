@@ -122,3 +122,57 @@ def test_comparison_configs_match_depth_parameters_and_compute_budgets() -> None
     assert parameter_count(baseline) == parameter_count(direct)
     assert parameter_count(unrolled) > parameter_count(direct)
     assert parameter_count(gated) > parameter_count(direct)
+
+
+def test_loop_count_ablation_configs_hold_parameters_fixed_and_scale_depth() -> None:
+    root = Path(__file__).resolve().parents[1]
+    baseline = load_experiment_config(root / "configs/experiments/e0-baseline.yaml")
+    direct_loop1 = load_experiment_config(root / "configs/experiments/e4-direct-loop1.yaml")
+    direct_loop4 = load_experiment_config(root / "configs/experiments/e4-direct-loop4.yaml")
+    gated_loop1 = load_experiment_config(root / "configs/experiments/e4-gated-loop1.yaml")
+    gated_loop4 = load_experiment_config(root / "configs/experiments/e4-gated-loop4.yaml")
+    direct_loop2 = load_experiment_config(root / "configs/experiments/e1-direct-loop.yaml")
+    gated_loop2 = load_experiment_config(root / "configs/experiments/e1-gated-loop.yaml")
+
+    assert [
+        effective_layer_applications(config.model)
+        for config in (
+            direct_loop1,
+            direct_loop2,
+            direct_loop4,
+        )
+    ] == [4, 6, 10]
+    assert [
+        effective_layer_applications(config.model)
+        for config in (
+            gated_loop1,
+            gated_loop2,
+            gated_loop4,
+        )
+    ] == [4, 6, 10]
+    assert estimate_forward_matmul_flops(direct_loop1.task, direct_loop1.model) == (
+        estimate_forward_matmul_flops(baseline.task, baseline.model)
+    )
+    direct_flops = [
+        planned_training_forward_flops(config)
+        for config in (direct_loop1, direct_loop2, direct_loop4)
+    ]
+    gated_flops = [
+        planned_training_forward_flops(config) for config in (gated_loop1, gated_loop2, gated_loop4)
+    ]
+    assert direct_flops[0] < direct_flops[1] < direct_flops[2]
+    assert gated_flops[0] < gated_flops[1] < gated_flops[2]
+
+    def parameter_count(config: ExperimentConfig) -> int:
+        return build_model(
+            config.model,
+            input_vocab_size=config.task.input_vocab_size,
+            output_size=config.task.num_symbols,
+        ).parameter_count()
+
+    assert (
+        parameter_count(direct_loop1) == parameter_count(direct_loop4) == parameter_count(baseline)
+    )
+    assert (
+        parameter_count(gated_loop1) == parameter_count(gated_loop4) == parameter_count(gated_loop2)
+    )
