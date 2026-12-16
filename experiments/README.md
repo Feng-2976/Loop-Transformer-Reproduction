@@ -1,6 +1,6 @@
 # 实验目录与记录
 
-本目录保存实验编号、轻量级结果索引和可复现记录。当前已完成标准基线、直接写回循环和门控写回循环的首轮三种子实验，其余对照仍在计划中。
+本目录保存实验编号、轻量级结果索引和可复现记录。当前六组主要配置均已完成三种子实验，门控/隐藏状态稳定性和统一可视化仍在后续计划中。
 
 ## 建议结构
 
@@ -77,6 +77,9 @@ outputs/
 | e0-baseline | 已完成 | 标准四层模型的任务表现 | 参数匹配与预算匹配参照 | [记录](records/e0-baseline.md) | [配置](../configs/experiments/e0-baseline.yaml) |
 | e1-direct-loop | 已完成 | 固定参数下直接循环两轮是否有效 | 与 e0 参数和步数相同；与门控循环对照 | [记录](records/e1-direct-loop.md) | [配置](../configs/experiments/e1-direct-loop.yaml) |
 | e1-gated-loop | 已完成 | 逐 token 门控是否改善直接循环 | 与 e1-direct-loop 共享范围和轮数相同 | [记录](records/e1-gated-loop.md) | [配置](../configs/experiments/e1-gated-loop.yaml) |
+| e2-unrolled-loop2 | 已完成 | 独立权重相对共享权重的代价与参数节省 | 与 e1-direct-loop 深度、步数和计算量相同 | [记录](records/e2-unrolled-loop2.md) | [配置](../configs/experiments/e2-unrolled-loop2.yaml) |
+| e3-baseline-budget-direct | 已完成 | 同等训练计算预算下延长标准训练是否优于直接循环 | 与 e1-direct-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-direct.md) | [配置](../configs/experiments/e3-baseline-budget-direct.yaml) |
+| e3-baseline-budget-gated | 已完成 | 同等训练计算预算下延长标准训练是否优于门控循环 | 与 e1-gated-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-gated.md) | [配置](../configs/experiments/e3-baseline-budget-gated.yaml) |
 
 ## 结果解释底线
 
