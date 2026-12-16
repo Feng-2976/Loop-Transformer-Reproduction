@@ -1,0 +1,60 @@
+name: 任务
+description: 规划一项实现、实验、文档或工程工作
+title: "[任务] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请把任务写成可验收的结果。涉及模型或实验时，注明要比较的预算、配置与记录方式；不要在公开 Issue 中粘贴密钥、学号或其他敏感信息。
+
+  - type: input
+    id: goal
+    attributes:
+      label: 目标
+      description: 用一句话说明完成后应得到什么结果。
+      placeholder: 例如：实现可切换直接写回与门控写回的循环块
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 背景与范围
+      description: 说明动机、相关文档或代码，以及明确不包含的内容。
+      placeholder: 对应 README 的哪项边界？关联哪些 Issue、论文或配置？
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 工作领域
+      options:
+        - 模型与机制
+        - 数据与训练
+        - 实验与稳定性分析
+        - 测试与工程
+        - 文档与协作
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 列出可以逐项检查的完成标准。
+      placeholder: |
+        - [ ] 配置可切换两种写回方式
+        - [ ] 新行为有自动化测试
+        - [ ] 说明文档已更新
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖与风险
+      description: 是否依赖其他任务、外部资料、数据或许可证？有哪些已知风险？
+    validations:
+      required: false

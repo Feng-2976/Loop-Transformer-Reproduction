@@ -1,0 +1,79 @@
+name: 缺陷
+description: 报告可复现的代码、测试、文档或实验流程问题
+title: "[缺陷] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请搜索已有 Issue，并删除日志中的访问令牌、个人路径、私有数据和其他敏感信息。安全问题不要附带利用细节或秘密，先私下联系仓库维护者。
+
+  - type: input
+    id: summary
+    attributes:
+      label: 问题概述
+      description: 用一句话说明哪里出现了什么错误。
+      placeholder: 例如：关闭门控时仍创建了门控参数
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 提供最小命令、配置或代码片段，并注明提交版本。
+      placeholder: |
+        1. 切换到提交 ...
+        2. 使用配置 ...
+        3. 运行命令 ...
+        4. 观察到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      description: 根据文档、接口契约或数学定义，本应发生什么？
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 说明实际结果，并附精简后的错误信息和堆栈。
+      placeholder: |
+        错误信息：
+
+        ```text
+        <粘贴已清理的最小堆栈>
+        ```
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 提供操作系统、Python、PyTorch、Ruff、pytest 版本和设备信息。
+      placeholder: Windows 11；Python 3.12；PyTorch 2.x；CPU 或 RTX 4070；CUDA ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 补充信息
+      description: 可复现频率、已有排查、可能原因或相关实验记录。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: 提交确认
+      options:
+        - label: 我已搜索现有 Issue，并确认这是独立问题。
+          required: true
+        - label: 我已检查内容，移除密钥、个人数据和不应公开的实验产物。
+          required: true

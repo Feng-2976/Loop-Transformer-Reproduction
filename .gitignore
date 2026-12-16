@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+
+# Virtual environments and local secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# IDE and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local experiment output and large model artifacts
+outputs/
+checkpoints/
+runs/
+wandb/
+mlruns/
+datasets/
+data/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.log
+
+# Temporary files
+*.tmp
+*.swp
