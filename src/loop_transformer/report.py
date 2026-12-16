@@ -124,6 +124,7 @@ def summarize_diagnostics(
             "seeds": sorted(seed_metrics),
             "per_seed": per_seed,
             "loss_spikes": describe_values(spike_counts),
+            "total_loss_spikes": sum(spike_counts),
             "grad_norm_mean_across_seeds": describe_values(grad_means),
             "grad_norm_max_across_seeds": describe_values(grad_maxima),
             "nonfinite_losses": sum(item["nonfinite_loss_count"] for item in per_seed),
@@ -353,8 +354,7 @@ def _plot_gate_diagnostics(
     ):
         means = [entry["metrics"][metric]["mean"] for entry in loops]
         deviations = [entry["metrics"][metric]["std"] for entry in loops]
-        colors = ["#55A868", "#4C72B0"]
-        axis.bar(positions, means, color=colors, alpha=0.75, width=0.55)
+        axis.bar(positions, means, color="#55A868", alpha=0.75, width=0.55)
         axis.errorbar(positions, means, yerr=deviations, fmt="none", ecolor="#222222", capsize=4)
         for index, entry in enumerate(loops):
             values = entry["metrics"][metric]["values"]
@@ -421,7 +421,8 @@ def render_markdown(summary: dict[str, Any], diagnostics: dict[str, Any]) -> str
         four_step = experiment["metrics"]["test_four_step_accuracy"]
         lines.append(
             f"| `{experiment_id}` | {experiment['parameters']:,} | "
-            f"{_format_mean_std(accuracy)} | {_format_mean_std(four_step)} |"
+            f"{_format_mean_std(accuracy, scale=100.0)} | "
+            f"{_format_mean_std(four_step, scale=100.0)} |"
         )
     lines.extend(
         [
@@ -474,7 +475,7 @@ def render_markdown(summary: dict[str, Any], diagnostics: dict[str, Any]) -> str
         experiment = diagnostics["experiments"][experiment_id]
         nonfinite = experiment["nonfinite_losses"] + experiment["nonfinite_grad_norms"]
         lines.append(
-            f"| `{experiment_id}` | {int(experiment['loss_spikes']['count'])} | "
+            f"| `{experiment_id}` | {int(experiment['total_loss_spikes'])} | "
             f"{experiment['loss_spikes']['mean']:.2f} ± {experiment['loss_spikes']['std']:.2f} | "
             f"{experiment['grad_norm_mean_across_seeds']['mean']:.3f} ± "
             f"{experiment['grad_norm_mean_across_seeds']['std']:.3f} | {nonfinite} |"
