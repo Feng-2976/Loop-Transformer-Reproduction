@@ -50,6 +50,17 @@ def test_loads_smoke_config() -> None:
     assert config.training.seeds == (0,)
 
 
+def test_loads_gated_loop_smoke_config() -> None:
+    root = Path(__file__).resolve().parents[1]
+    config = load_experiment_config(root / "configs/experiments/e1-gated-loop-smoke.yaml")
+
+    assert config.model.name == "looped-transformer"
+    assert config.model.shared_layer_start == 1
+    assert config.model.shared_layer_count == 2
+    assert config.model.num_loops == 2
+    assert config.model.update == "gated"
+
+
 def test_rejects_unknown_key(tmp_path: Path) -> None:
     data = _valid_config()
     data["model"]["unexpected"] = True

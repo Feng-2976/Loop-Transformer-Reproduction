@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import torch
@@ -66,3 +67,29 @@ def test_tiny_experiment_is_reproducible(tmp_path: Path) -> None:
     assert metrics["parameter_count"] > 0
     assert len(metrics["history"]) == 3
     assert metrics["test"]["examples"] == config.task.test_examples
+
+
+def test_gated_loop_model_trains_and_writes_metrics(tmp_path: Path) -> None:
+    standard = _tiny_experiment()
+    looped_model = replace(
+        standard.model,
+        name="looped-transformer",
+        n_layers=3,
+        shared_layer_start=1,
+        shared_layer_count=1,
+        num_loops=2,
+        update="gated",
+    )
+    config = replace(
+        standard,
+        experiment_id="looped-training-test",
+        model=looped_model,
+    )
+
+    summary = run_experiment(config, torch.device("cpu"), tmp_path)
+    metrics_path = tmp_path / config.experiment_id / "seed-13" / "metrics.json"
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+
+    assert summary["test"]["accuracy"]["mean"] >= 0
+    assert metrics["steps_completed"] == 2
+    assert metrics["parameter_count"] > 0

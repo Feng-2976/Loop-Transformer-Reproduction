@@ -1,0 +1,33 @@
+experiment_id: e1-direct-loop-smoke
+
+task:
+  name: modular-operation-composition
+  num_symbols: 32
+  num_operations: 4
+  max_steps: 4
+  train_examples: 256
+  validation_examples: 128
+  test_examples: 128
+  task_seed: 20261216
+
+model:
+  name: looped-transformer
+  d_model: 128
+  n_heads: 4
+  n_layers: 4
+  ffn_dim: 512
+  max_sequence_length: 6
+  dropout: 0.1
+  shared_layer_start: 1
+  shared_layer_count: 2
+  num_loops: 2
+  update: direct
+
+training:
+  seeds: [0]
+  batch_size: 64
+  max_steps: 30
+  learning_rate: 0.001
+  weight_decay: 0.01
+  grad_clip: 1.0
+  eval_interval: 15

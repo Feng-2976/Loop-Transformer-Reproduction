@@ -14,7 +14,7 @@ import torch
 from torch.nn import functional as F
 
 from loop_transformer.config import ExperimentConfig, load_experiment_config
-from loop_transformer.model import BaselineTransformer
+from loop_transformer.model import TransformerModel, build_model
 from loop_transformer.tasks import (
     CompositionData,
     CompositionSplit,
@@ -57,7 +57,7 @@ def _set_seed(seed: int) -> torch.Generator:
 
 
 def evaluate_model(
-    model: BaselineTransformer,
+    model: TransformerModel,
     split: CompositionSplit,
     device: torch.device,
     batch_size: int = 512,
@@ -119,7 +119,7 @@ def _train_one_seed(
     device: torch.device,
 ) -> dict[str, Any]:
     generator = _set_seed(seed)
-    model = BaselineTransformer(
+    model = build_model(
         config.model,
         input_vocab_size=config.task.input_vocab_size,
         output_size=config.task.num_symbols,

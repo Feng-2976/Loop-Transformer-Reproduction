@@ -113,9 +113,13 @@ class ModelConfig:
     ffn_dim: int
     max_sequence_length: int
     dropout: float
+    shared_layer_start: int = 0
+    shared_layer_count: int = 0
+    num_loops: int = 1
+    update: str = "none"
 
     def __post_init__(self) -> None:
-        if self.name != "standard-transformer":
+        if self.name not in {"standard-transformer", "looped-transformer"}:
             raise ValueError(f"unsupported model: {self.name!r}")
         _require_positive_int(self.d_model, "model.d_model")
         _require_positive_int(self.n_heads, "model.n_heads")
@@ -127,6 +131,26 @@ class ModelConfig:
         dropout = _require_number(self.dropout, "model.dropout")
         if not 0 <= dropout < 1:
             raise ValueError("model.dropout must be in [0, 1)")
+        _require_nonnegative_int(self.shared_layer_start, "model.shared_layer_start")
+        _require_nonnegative_int(self.shared_layer_count, "model.shared_layer_count")
+        _require_positive_int(self.num_loops, "model.num_loops")
+
+        if self.name == "standard-transformer":
+            if (
+                self.shared_layer_start != 0
+                or self.shared_layer_count != 0
+                or self.num_loops != 1
+                or self.update != "none"
+            ):
+                raise ValueError("standard-transformer does not accept loop settings")
+            return
+
+        if self.shared_layer_count < 1:
+            raise ValueError("looped-transformer requires model.shared_layer_count >= 1")
+        if self.shared_layer_start + self.shared_layer_count > self.n_layers:
+            raise ValueError("shared layer range exceeds model.n_layers")
+        if self.update not in {"direct", "gated"}:
+            raise ValueError("looped-transformer update must be 'direct' or 'gated'")
 
 
 @dataclass(frozen=True)
@@ -195,17 +219,28 @@ def load_experiment_config(path: str | Path) -> ExperimentConfig:
     )
 
     model_data = _require_mapping(root["model"], "model")
+    base_model_keys = {
+        "name",
+        "d_model",
+        "n_heads",
+        "n_layers",
+        "ffn_dim",
+        "max_sequence_length",
+        "dropout",
+    }
+    loop_model_keys = {
+        "shared_layer_start",
+        "shared_layer_count",
+        "num_loops",
+        "update",
+    }
+    if model_data.get("name") == "standard-transformer":
+        expected_model_keys = base_model_keys
+    else:
+        expected_model_keys = base_model_keys | loop_model_keys
     _require_exact_keys(
         model_data,
-        {
-            "name",
-            "d_model",
-            "n_heads",
-            "n_layers",
-            "ffn_dim",
-            "max_sequence_length",
-            "dropout",
-        },
+        expected_model_keys,
         "model",
     )
 

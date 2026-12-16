@@ -68,9 +68,7 @@ class TransformerBlock(nn.Module):
         return hidden
 
 
-class BaselineTransformer(nn.Module):
-    """Decoder-only Transformer that predicts the output symbol at the last position."""
-
+class _TransformerCore(nn.Module):
     def __init__(
         self,
         config: ModelConfig,
@@ -96,7 +94,7 @@ class BaselineTransformer(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+    def _embed(self, input_ids: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         if input_ids.ndim != 2:
             raise ValueError("input_ids must have shape [batch_size, sequence_length]")
         sequence_length = input_ids.shape[1]
@@ -115,10 +113,86 @@ class BaselineTransformer(nn.Module):
             ),
             diagonal=1,
         )
-        for block in self.blocks:
-            hidden = block(hidden, causal_mask)
+        return hidden, causal_mask
 
+    def _project(self, hidden: torch.Tensor) -> torch.Tensor:
         return self.output_head(self.final_norm(hidden))
 
     def parameter_count(self) -> int:
         return sum(parameter.numel() for parameter in self.parameters())
+
+
+class BaselineTransformer(_TransformerCore):
+    """Decoder-only Transformer that predicts the output symbol at the last position."""
+
+    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        hidden, causal_mask = self._embed(input_ids)
+        for block in self.blocks:
+            hidden = block(hidden, causal_mask)
+        return self._project(hidden)
+
+
+class LoopedTransformer(_TransformerCore):
+    """Transformer that repeats a contiguous shared block with direct or gated updates."""
+
+    def __init__(
+        self,
+        config: ModelConfig,
+        input_vocab_size: int,
+        output_size: int,
+    ) -> None:
+        super().__init__(config, input_vocab_size, output_size)
+        if config.name != "looped-transformer":
+            raise ValueError("LoopedTransformer requires a looped-transformer configuration")
+
+        self.gate_network: nn.Module | None = None
+        if config.update == "gated":
+            self.gate_network = nn.Sequential(
+                nn.Linear(2 * config.d_model, config.d_model),
+                nn.GELU(),
+                nn.Linear(config.d_model, 1),
+            )
+            self.gate_network.apply(self._init_weights)
+
+    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        hidden, causal_mask = self._embed(input_ids)
+        shared_start = self.config.shared_layer_start
+        shared_end = shared_start + self.config.shared_layer_count
+
+        for block in self.blocks[:shared_start]:
+            hidden = block(hidden, causal_mask)
+
+        shared_blocks = self.blocks[shared_start:shared_end]
+        for _ in range(self.config.num_loops):
+            previous = hidden
+            candidate = previous
+            for block in shared_blocks:
+                candidate = block(candidate, causal_mask)
+
+            if self.config.update == "direct":
+                hidden = candidate
+            else:
+                if self.gate_network is None:
+                    raise RuntimeError("gated update requires a gate network")
+                gate_input = torch.cat((previous, candidate), dim=-1)
+                gate = torch.sigmoid(self.gate_network(gate_input))
+                hidden = (1 - gate) * previous + gate * candidate
+
+        for block in self.blocks[shared_end:]:
+            hidden = block(hidden, causal_mask)
+        return self._project(hidden)
+
+
+TransformerModel = BaselineTransformer | LoopedTransformer
+
+
+def build_model(
+    config: ModelConfig,
+    input_vocab_size: int,
+    output_size: int,
+) -> TransformerModel:
+    if config.name == "standard-transformer":
+        return BaselineTransformer(config, input_vocab_size, output_size)
+    if config.name == "looped-transformer":
+        return LoopedTransformer(config, input_vocab_size, output_size)
+    raise ValueError(f"unsupported model: {config.name!r}")
