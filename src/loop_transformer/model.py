@@ -154,16 +154,62 @@ class LoopedTransformer(_TransformerCore):
             )
             self.gate_network.apply(self._init_weights)
 
-    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+    @staticmethod
+    def _summarize_loop_state(
+        previous: torch.Tensor,
+        candidate: torch.Tensor,
+        updated: torch.Tensor,
+        loop_index: int,
+        gate: torch.Tensor | None,
+    ) -> dict[str, float | int]:
+        previous_float = previous.detach().float()
+        candidate_float = candidate.detach().float()
+        updated_float = updated.detach().float()
+        epsilon = 1e-12
+
+        previous_norm = previous_float.norm(dim=-1).mean()
+        candidate_norm = candidate_float.norm(dim=-1).mean()
+        candidate_change = (candidate_float - previous_float).norm(dim=-1).mean()
+        effective_update = (updated_float - previous_float).norm(dim=-1).mean()
+        summary: dict[str, float | int] = {
+            "loop": loop_index,
+            "previous_hidden_norm": float(previous_norm),
+            "candidate_norm": float(candidate_norm),
+            "candidate_change_norm": float(candidate_change),
+            "effective_update_norm": float(effective_update),
+            "effective_update_ratio": float(effective_update / (candidate_change + epsilon)),
+            "update_to_hidden_ratio": float(effective_update / (previous_norm + epsilon)),
+        }
+        if gate is not None:
+            gate_float = gate.detach().float()
+            summary.update(
+                {
+                    "gate_mean": float(gate_float.mean()),
+                    "gate_std": float(gate_float.std(unbiased=False)),
+                    "gate_saturation_ratio": float(
+                        ((gate_float < 0.05) | (gate_float > 0.95)).float().mean()
+                    ),
+                    "gate_low_ratio": float((gate_float < 0.05).float().mean()),
+                    "gate_high_ratio": float((gate_float > 0.95).float().mean()),
+                }
+            )
+        return summary
+
+    def _forward_with_optional_diagnostics(
+        self,
+        input_ids: torch.Tensor,
+        collect_diagnostics: bool,
+    ) -> tuple[torch.Tensor, list[dict[str, float | int]]]:
         hidden, causal_mask = self._embed(input_ids)
         shared_start = self.config.shared_layer_start
         shared_end = shared_start + self.config.shared_layer_count
+        loop_diagnostics: list[dict[str, float | int]] = []
 
         for block in self.blocks[:shared_start]:
             hidden = block(hidden, causal_mask)
 
         shared_blocks = self.blocks[shared_start:shared_end]
-        for _ in range(self.config.num_loops):
+        for loop_index in range(1, self.config.num_loops + 1):
             previous = hidden
             candidate = previous
             for block in shared_blocks:
@@ -171,6 +217,7 @@ class LoopedTransformer(_TransformerCore):
 
             if self.config.update == "direct":
                 hidden = candidate
+                gate: torch.Tensor | None = None
             else:
                 if self.gate_network is None:
                     raise RuntimeError("gated update requires a gate network")
@@ -178,9 +225,38 @@ class LoopedTransformer(_TransformerCore):
                 gate = torch.sigmoid(self.gate_network(gate_input))
                 hidden = (1 - gate) * previous + gate * candidate
 
+            if collect_diagnostics:
+                loop_diagnostics.append(
+                    self._summarize_loop_state(
+                        previous,
+                        candidate,
+                        hidden,
+                        loop_index,
+                        gate,
+                    )
+                )
+
         for block in self.blocks[shared_end:]:
             hidden = block(hidden, causal_mask)
-        return self._project(hidden)
+        return self._project(hidden), loop_diagnostics
+
+    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        logits, _ = self._forward_with_optional_diagnostics(
+            input_ids,
+            collect_diagnostics=False,
+        )
+        return logits
+
+    def forward_with_diagnostics(
+        self,
+        input_ids: torch.Tensor,
+    ) -> tuple[torch.Tensor, list[dict[str, float | int]]]:
+        """Return logits plus detached per-loop gate and state statistics."""
+
+        return self._forward_with_optional_diagnostics(
+            input_ids,
+            collect_diagnostics=True,
+        )
 
 
 TransformerModel = BaselineTransformer | LoopedTransformer

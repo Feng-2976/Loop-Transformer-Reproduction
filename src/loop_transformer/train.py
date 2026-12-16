@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import random
+import statistics
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -14,7 +15,7 @@ import torch
 from torch.nn import functional as F
 
 from loop_transformer.config import ExperimentConfig, load_experiment_config
-from loop_transformer.model import TransformerModel, build_model
+from loop_transformer.model import LoopedTransformer, TransformerModel, build_model
 from loop_transformer.tasks import (
     CompositionData,
     CompositionSplit,
@@ -61,12 +62,14 @@ def evaluate_model(
     split: CompositionSplit,
     device: torch.device,
     batch_size: int = 512,
+    collect_diagnostics: bool = False,
 ) -> dict[str, Any]:
     model.eval()
     total_examples = 0
     total_loss = 0.0
     total_correct = 0
     by_steps: dict[int, dict[str, float | int]] = {}
+    collected_loop_diagnostics: list[list[dict[str, float | int]]] = []
 
     with torch.inference_mode():
         for start in range(0, split.input_ids.shape[0], batch_size):
@@ -75,7 +78,12 @@ def evaluate_model(
             targets = split.targets[start:end].to(device)
             steps = split.steps[start:end]
 
-            logits = model(inputs)[:, -1, :]
+            if collect_diagnostics and isinstance(model, LoopedTransformer):
+                all_logits, batch_loop_diagnostics = model.forward_with_diagnostics(inputs)
+                logits = all_logits[:, -1, :]
+                collected_loop_diagnostics.append(batch_loop_diagnostics)
+            else:
+                logits = model(inputs)[:, -1, :]
             losses = F.cross_entropy(logits, targets, reduction="none")
             predictions = logits.argmax(dim=-1)
             losses_cpu = losses.cpu()
@@ -104,11 +112,61 @@ def evaluate_model(
             "accuracy": int(stats["correct"]) / examples,
         }
 
-    return {
+    metrics = {
         "examples": total_examples,
         "loss": total_loss / total_examples,
         "accuracy": total_correct / total_examples,
         "by_steps": step_metrics,
+    }
+    if collected_loop_diagnostics:
+        metrics["loop_diagnostics"] = _average_loop_diagnostics(collected_loop_diagnostics)
+    return metrics
+
+
+def _average_loop_diagnostics(
+    batches: list[list[dict[str, float | int]]],
+) -> list[dict[str, float | int]]:
+    if not batches or not batches[0]:
+        return []
+    averaged: list[dict[str, float | int]] = []
+    for loop_index in range(len(batches[0])):
+        keys = [
+            key
+            for key in batches[0][loop_index]
+            if key != "loop" and all(key in batch[loop_index] for batch in batches)
+        ]
+        summary: dict[str, float | int] = {"loop": int(batches[0][loop_index]["loop"])}
+        for key in keys:
+            values = [float(batch[loop_index][key]) for batch in batches]
+            summary[key] = math.fsum(values) / len(values)
+        averaged.append(summary)
+    return averaged
+
+
+def _summarize_loss_spikes(
+    losses: list[float],
+    warmup_steps: int = 20,
+    window_steps: int = 50,
+    sigma_multiplier: float = 4.0,
+    minimum_margin: float = 0.1,
+) -> dict[str, Any]:
+    spike_steps: list[int] = []
+    for index, loss in enumerate(losses):
+        if index < warmup_steps:
+            continue
+        history = losses[max(0, index - window_steps) : index]
+        median = statistics.median(history)
+        mad = statistics.median([abs(value - median) for value in history])
+        margin = max(sigma_multiplier * 1.4826 * mad, minimum_margin)
+        if loss > median + margin:
+            spike_steps.append(index + 1)
+    return {
+        "rule": (
+            "loss > trailing median + max(4 * 1.4826 * MAD, 0.1); "
+            f"warmup={warmup_steps}, window={window_steps}"
+        ),
+        "count": len(spike_steps),
+        "steps": spike_steps,
     }
 
 
@@ -117,6 +175,7 @@ def _train_one_seed(
     seed: int,
     data: CompositionData,
     device: torch.device,
+    collect_diagnostics: bool = False,
 ) -> dict[str, Any]:
     generator = _set_seed(seed)
     model = build_model(
@@ -133,7 +192,12 @@ def _train_one_seed(
         torch.cuda.reset_peak_memory_stats(device)
 
     start_time = time.perf_counter()
-    initial_validation = evaluate_model(model, data.validation, device)
+    initial_validation = evaluate_model(
+        model,
+        data.validation,
+        device,
+        collect_diagnostics=collect_diagnostics,
+    )
     history: list[dict[str, Any]] = [
         {
             "step": 0,
@@ -145,6 +209,9 @@ def _train_one_seed(
     interval_loss = 0.0
     interval_grad_norm = 0.0
     interval_batches = 0
+    step_losses: list[float] = []
+    step_grad_norms: list[float] = []
+    nonfinite_loss_count = 0
 
     for step in range(1, config.training.max_steps + 1):
         model.train()
@@ -161,12 +228,17 @@ def _train_one_seed(
         logits = model(inputs)[:, -1, :]
         loss = F.cross_entropy(logits, targets)
         if not torch.isfinite(loss):
+            nonfinite_loss_count += 1
             raise FloatingPointError(
                 f"non-finite loss for experiment {config.experiment_id}, seed {seed}, step {step}"
             )
         loss.backward()
         grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), config.training.grad_clip)
         optimizer.step()
+
+        if collect_diagnostics:
+            step_losses.append(float(loss.detach()))
+            step_grad_norms.append(float(grad_norm.detach()))
 
         interval_loss += float(loss.detach())
         interval_grad_norm += float(grad_norm.detach())
@@ -176,7 +248,12 @@ def _train_one_seed(
             config.training.max_steps
         )
         if should_evaluate:
-            validation = evaluate_model(model, data.validation, device)
+            validation = evaluate_model(
+                model,
+                data.validation,
+                device,
+                collect_diagnostics=collect_diagnostics,
+            )
             history.append(
                 {
                     "step": step,
@@ -189,11 +266,16 @@ def _train_one_seed(
             interval_grad_norm = 0.0
             interval_batches = 0
 
-    test_metrics = evaluate_model(model, data.test, device)
+    test_metrics = evaluate_model(
+        model,
+        data.test,
+        device,
+        collect_diagnostics=collect_diagnostics,
+    )
     elapsed_seconds = time.perf_counter() - start_time
     peak_memory = int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else None
 
-    return {
+    report = {
         "experiment_id": config.experiment_id,
         "seed": seed,
         "device": str(device),
@@ -206,6 +288,18 @@ def _train_one_seed(
         "validation": history[-1]["validation"],
         "test": test_metrics,
     }
+    if collect_diagnostics:
+        nonfinite_grad_norms = [value for value in step_grad_norms if not math.isfinite(value)]
+        finite_grad_norms = [value for value in step_grad_norms if math.isfinite(value)]
+        report["step_diagnostics"] = {
+            "step_losses": step_losses,
+            "grad_norms": step_grad_norms,
+            "grad_norm_summary": _mean_and_std(finite_grad_norms),
+            "nonfinite_loss_count": nonfinite_loss_count,
+            "nonfinite_grad_norm_count": len(nonfinite_grad_norms),
+            "loss_spikes": _summarize_loss_spikes(step_losses),
+        }
+    return report
 
 
 def _mean_and_std(values: list[float]) -> dict[str, float]:
@@ -240,6 +334,7 @@ def run_experiment(
     config: ExperimentConfig,
     device: torch.device,
     output_directory: str | Path = "outputs/runs",
+    collect_diagnostics: bool = False,
 ) -> dict[str, Any]:
     data = build_modular_composition(config.task)
     experiment_directory = Path(output_directory) / config.experiment_id
@@ -251,11 +346,26 @@ def run_experiment(
             "sequence_length": config.task.sequence_length,
         },
     }
+    if collect_diagnostics:
+        resolved_config["diagnostics"] = {
+            "enabled": True,
+            "loop_statistics": "mean over batches of token-mean L2 norms and scalar gates",
+            "gate_saturation_thresholds": [0.05, 0.95],
+            "loss_spike_rule": (
+                "loss > trailing median + max(4 * 1.4826 * MAD, 0.1); warmup=20, window=50"
+            ),
+        }
     _write_json(experiment_directory / "resolved-config.json", resolved_config)
 
     reports = []
     for seed in config.training.seeds:
-        report = _train_one_seed(config, seed, data, device)
+        report = _train_one_seed(
+            config,
+            seed,
+            data,
+            device,
+            collect_diagnostics=collect_diagnostics,
+        )
         _write_json(experiment_directory / f"seed-{seed}" / "metrics.json", report)
         reports.append(report)
 
@@ -282,14 +392,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("outputs/runs"),
-        help="Root directory for ignored run artifacts.",
+        default=None,
+        help=(
+            "Root directory for ignored run artifacts; "
+            "defaults to outputs/runs or outputs/diagnostics."
+        ),
+    )
+    parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Record step-level stability and per-loop gate/state diagnostics.",
     )
     args = parser.parse_args(argv)
 
     config = load_experiment_config(args.config)
     device = resolve_device(args.device)
-    summary = run_experiment(config, device, args.output_dir)
+    output_directory = args.output_dir
+    if output_directory is None:
+        output_directory = Path("outputs/diagnostics" if args.diagnostics else "outputs/runs")
+    summary = run_experiment(
+        config,
+        device,
+        output_directory,
+        collect_diagnostics=args.diagnostics,
+    )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 

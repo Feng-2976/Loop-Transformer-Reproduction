@@ -1,6 +1,6 @@
 # 门控循环 Transformer 的小型机制复现与稳定性分析
 
-大模型技术基础课程期末项目。项目处于**初步建设阶段**，已确定选题和实验边界，尚未开始正式实验。
+大模型技术基础课程期末项目。项目已完成机制复现与首轮六组三种子对照，当前推进逐轮稳定性分析、统计与可视化。
 
 ## 组员与分工
 
@@ -60,11 +60,11 @@
 ```text
 .
 ├── .github/                 # CI、Issue 表单与 PR 模板
-├── configs/                 # 实验配置，当前为目录约定
+├── configs/                 # 正式实验与冒烟实验配置
 ├── docs/                    # 项目方案与协作说明
-├── experiments/             # 实验脚本与结果索引，当前为目录约定
+├── experiments/             # 实验记录与结果索引
 ├── references/              # 文献调研与资料入口
-├── src/loop_transformer/    # Python 包，当前仅包含最小版本入口
+├── src/loop_transformer/    # 配置、任务、模型、训练与计算量估算
 ├── temp/                    # 课程要求原件
 ├── tests/                   # 自动化测试
 ├── CONTRIBUTING.md          # 协作流程与提交规范
@@ -117,7 +117,15 @@ python -m loop_transformer.train --config configs/experiments/e1-direct-loop-smo
 python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smoke.yaml
 ```
 
-命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。当前六组正式配置均已完成三种子运行；结果与限制见下文和 `experiments/records/`。
+记录逐批损失、梯度范数、损失尖峰和逐轮门控/隐藏状态诊断：
+
+```bash
+python -m loop_transformer.train --config configs/experiments/e1-gated-loop.yaml --diagnostics
+```
+
+`--diagnostics` 默认写入已忽略的 `outputs/diagnostics/<实验编号>/`，不覆盖正式结果。逐轮统计对所有 token 的 L2 范数和标量门控取均值；门控饱和定义为 `g < 0.05` 或 `g > 0.95`。训练损失尖峰定义为高于前 50 步滚动中位数加 `max(4 × 1.4826 × MAD, 0.1)`，前 20 步为预热期。该规则用于跨模型比较异常频次，不替代显著性检验。
+
+冒烟命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。当前六组正式配置均已完成三种子运行；结果与限制见下文和 `experiments/records/`。
 
 当前公平对照配置：
 

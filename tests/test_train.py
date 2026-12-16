@@ -93,3 +93,53 @@ def test_gated_loop_model_trains_and_writes_metrics(tmp_path: Path) -> None:
     assert summary["test"]["accuracy"]["mean"] >= 0
     assert metrics["steps_completed"] == 2
     assert metrics["parameter_count"] > 0
+
+
+def test_diagnostics_record_steps_and_loops_without_changing_metrics(tmp_path: Path) -> None:
+    standard = _tiny_experiment()
+    looped_model = replace(
+        standard.model,
+        name="looped-transformer",
+        n_layers=3,
+        shared_layer_start=1,
+        shared_layer_count=1,
+        num_loops=2,
+        update="gated",
+    )
+    config = replace(
+        standard,
+        experiment_id="diagnostic-training-test",
+        model=looped_model,
+    )
+
+    plain_summary = run_experiment(config, torch.device("cpu"), tmp_path / "plain")
+    diagnostic_summary = run_experiment(
+        config,
+        torch.device("cpu"),
+        tmp_path / "diagnostic",
+        collect_diagnostics=True,
+    )
+
+    assert diagnostic_summary["test"] == plain_summary["test"]
+    assert diagnostic_summary["validation"] == plain_summary["validation"]
+
+    metrics_path = tmp_path / "diagnostic" / config.experiment_id / "seed-13" / "metrics.json"
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    step_diagnostics = metrics["step_diagnostics"]
+    assert len(step_diagnostics["step_losses"]) == 2
+    assert len(step_diagnostics["grad_norms"]) == 2
+    assert step_diagnostics["nonfinite_loss_count"] == 0
+    assert step_diagnostics["loss_spikes"]["count"] == 0
+
+    loop_diagnostics = metrics["test"]["loop_diagnostics"]
+    assert [entry["loop"] for entry in loop_diagnostics] == [1, 2]
+    assert all(0.0 <= entry["gate_mean"] <= 1.0 for entry in loop_diagnostics)
+    assert all(0.0 <= entry["gate_saturation_ratio"] <= 1.0 for entry in loop_diagnostics)
+    assert all(entry["effective_update_norm"] > 0 for entry in loop_diagnostics)
+
+    resolved = json.loads(
+        (tmp_path / "diagnostic" / config.experiment_id / "resolved-config.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert resolved["diagnostics"]["enabled"] is True
