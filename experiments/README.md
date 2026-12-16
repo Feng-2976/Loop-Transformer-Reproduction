@@ -1,6 +1,6 @@
 # 实验目录与记录
 
-本目录保存实验编号、轻量级结果索引和可复现记录。当前六组主要配置均已完成三种子实验，逐轮门控/隐藏状态诊断和统一可视化也已完成；循环轮数消融与最终报告仍在后续计划中。
+本目录保存实验编号、轻量级结果索引和可复现记录。当前十组正式配置均已完成三种子实验，覆盖首轮主对照、计算预算匹配与循环 1/2/4 轮消融；逐轮门控/隐藏状态诊断和统一可视化也已完成，最终报告仍在后续计划中。
 
 ## 建议结构
 
@@ -70,13 +70,17 @@ outputs/
 
 ## 结果索引
 
-已完成的首轮正式实验：
+已完成的正式实验：
 
 | 实验编号 | 状态 | 问题 | 主要对照 | 记录 | 配置 |
 | --- | --- | --- | --- | --- | --- |
 | e0-baseline | 已完成 | 标准四层模型的任务表现 | 参数匹配与预算匹配参照 | [记录](records/e0-baseline.md) | [配置](../configs/experiments/e0-baseline.yaml) |
+| e4-direct-loop1 | 已完成 | 直接循环 1 轮是否与标准基线等价 | 与 e0 同参数、同层槽、同计算量 | [记录](records/e4-direct-loop1.md) | [配置](../configs/experiments/e4-direct-loop1.yaml) |
 | e1-direct-loop | 已完成 | 固定参数下直接循环两轮是否有效 | 与 e0 参数和步数相同；与门控循环对照 | [记录](records/e1-direct-loop.md) | [配置](../configs/experiments/e1-direct-loop.yaml) |
+| e4-direct-loop4 | 已完成 | 固定步数下直接循环从 2 轮增至 4 轮的效果 | 与 e1-direct-loop 同参数和步数，计算量更高 | [记录](records/e4-direct-loop4.md) | [配置](../configs/experiments/e4-direct-loop4.yaml) |
+| e4-gated-loop1 | 已完成 | 单轮门控相对单轮直接写回的作用 | 与 e4-direct-loop1 同结构，增加门控网络 | [记录](records/e4-gated-loop1.md) | [配置](../configs/experiments/e4-gated-loop1.yaml) |
 | e1-gated-loop | 已完成 | 逐 token 门控是否改善直接循环 | 与 e1-direct-loop 共享范围和轮数相同 | [记录](records/e1-gated-loop.md) | [配置](../configs/experiments/e1-gated-loop.yaml) |
+| e4-gated-loop4 | 已完成 | 门控循环从 2 轮增至 4 轮的效果 | 与 e1-gated-loop 同参数和步数；与 e4-direct-loop4 对照 | [记录](records/e4-gated-loop4.md) | [配置](../configs/experiments/e4-gated-loop4.yaml) |
 | e2-unrolled-loop2 | 已完成 | 独立权重相对共享权重的代价与参数节省 | 与 e1-direct-loop 深度、步数和计算量相同 | [记录](records/e2-unrolled-loop2.md) | [配置](../configs/experiments/e2-unrolled-loop2.yaml) |
 | e3-baseline-budget-direct | 已完成 | 同等训练计算预算下延长标准训练是否优于直接循环 | 与 e1-direct-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-direct.md) | [配置](../configs/experiments/e3-baseline-budget-direct.yaml) |
 | e3-baseline-budget-gated | 已完成 | 同等训练计算预算下延长标准训练是否优于门控循环 | 与 e1-gated-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-gated.md) | [配置](../configs/experiments/e3-baseline-budget-gated.yaml) |
