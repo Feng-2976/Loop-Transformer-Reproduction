@@ -10,16 +10,26 @@ from typing import Any
 
 EXPERIMENT_ORDER = (
     "e0-baseline",
+    "e4-direct-loop1",
     "e1-direct-loop",
+    "e4-direct-loop4",
+    "e4-gated-loop1",
     "e1-gated-loop",
+    "e4-gated-loop4",
     "e2-unrolled-loop2",
     "e3-baseline-budget-direct",
     "e3-baseline-budget-gated",
 )
 
 PAIRED_COMPARISONS = (
-    ("e1-direct-loop", "e0-baseline"),
+    ("e4-direct-loop1", "e0-baseline"),
+    ("e1-direct-loop", "e4-direct-loop1"),
+    ("e4-direct-loop4", "e1-direct-loop"),
+    ("e4-gated-loop1", "e4-direct-loop1"),
+    ("e1-gated-loop", "e4-gated-loop1"),
     ("e1-gated-loop", "e1-direct-loop"),
+    ("e4-gated-loop4", "e1-gated-loop"),
+    ("e4-gated-loop4", "e4-direct-loop4"),
     ("e2-unrolled-loop2", "e1-direct-loop"),
     ("e3-baseline-budget-direct", "e1-direct-loop"),
     ("e3-baseline-budget-gated", "e1-gated-loop"),

@@ -23,8 +23,12 @@ DIAGNOSTIC_EXPERIMENTS = (
 
 EXPERIMENT_LABELS = {
     "e0-baseline": "Baseline 4L",
+    "e4-direct-loop1": "Direct loop x1",
     "e1-direct-loop": "Direct loop x2",
+    "e4-direct-loop4": "Direct loop x4",
+    "e4-gated-loop1": "Gated loop x1",
     "e1-gated-loop": "Gated loop x2",
+    "e4-gated-loop4": "Gated loop x4",
     "e2-unrolled-loop2": "Unrolled 6L",
     "e3-baseline-budget-direct": "Budget baseline (direct)",
     "e3-baseline-budget-gated": "Budget baseline (gated)",
@@ -32,19 +36,29 @@ EXPERIMENT_LABELS = {
 
 EXPERIMENT_COLORS = {
     "e0-baseline": "#4C72B0",
+    "e4-direct-loop1": "#E8A36B",
     "e1-direct-loop": "#DD8452",
+    "e4-direct-loop4": "#A84E29",
+    "e4-gated-loop1": "#8ACB99",
     "e1-gated-loop": "#55A868",
+    "e4-gated-loop4": "#2E7D4B",
     "e2-unrolled-loop2": "#8172B3",
     "e3-baseline-budget-direct": "#937860",
     "e3-baseline-budget-gated": "#DA8BC3",
 }
 
 COMPARISON_LABELS = {
-    ("e1-direct-loop", "e0-baseline"): "Direct loop - baseline",
-    ("e1-gated-loop", "e1-direct-loop"): "Gated loop - direct loop",
-    ("e2-unrolled-loop2", "e1-direct-loop"): "Unrolled 6L - direct loop",
-    ("e3-baseline-budget-direct", "e1-direct-loop"): "Budget baseline - direct loop",
-    ("e3-baseline-budget-gated", "e1-gated-loop"): "Budget baseline - gated loop",
+    ("e4-direct-loop1", "e0-baseline"): "Direct x1 - baseline",
+    ("e1-direct-loop", "e4-direct-loop1"): "Direct x2 - direct x1",
+    ("e4-direct-loop4", "e1-direct-loop"): "Direct x4 - direct x2",
+    ("e4-gated-loop1", "e4-direct-loop1"): "Gated x1 - direct x1",
+    ("e1-gated-loop", "e4-gated-loop1"): "Gated x2 - gated x1",
+    ("e1-gated-loop", "e1-direct-loop"): "Gated x2 - direct x2",
+    ("e4-gated-loop4", "e1-gated-loop"): "Gated x4 - gated x2",
+    ("e4-gated-loop4", "e4-direct-loop4"): "Gated x4 - direct x4",
+    ("e2-unrolled-loop2", "e1-direct-loop"): "Unrolled 6L - direct x2",
+    ("e3-baseline-budget-direct", "e1-direct-loop"): "Budget baseline - direct x2",
+    ("e3-baseline-budget-gated", "e1-gated-loop"): "Budget baseline - gated x2",
 }
 
 
@@ -209,12 +223,13 @@ def _plot_paired_differences(plt: Any, summary: dict[str, Any], output_directory
         ("test_accuracy", "Test accuracy difference (percentage points)"),
         ("test_four_step_accuracy", "4-step test accuracy difference (percentage points)"),
     )
-    figure, axes = plt.subplots(1, 2, figsize=(11.5, 4.8), sharey=True)
     pairs = []
     for entry in summary["paired"]:
         pair = (entry["left"], entry["right"])
         if pair not in pairs:
             pairs.append(pair)
+    figure_height = max(4.8, 0.45 * len(pairs) + 2.0)
+    figure, axes = plt.subplots(1, 2, figsize=(11.5, figure_height), sharey=True)
     positions = list(range(len(pairs)))
     for axis, (metric, title) in zip(axes, metrics, strict=True):
         means = []
