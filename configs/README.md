@@ -1,6 +1,6 @@
 # 配置约定
 
-本目录用于保存可复现实验的声明式配置。当前已提供配置加载器、模运算操作复合任务、标准 Transformer 基线，以及共享层循环的直接写回和逐 token 门控写回模型，因此现有配置可以直接运行。
+本目录用于保存可复现实验的声明式配置。当前已提供配置加载器、模运算操作复合任务、标准 Transformer 基线、共享层循环的直接写回和逐 token 门控写回模型，以及独立权重展开和训练计算预算匹配配置，因此现有配置可以直接运行。
 
 ## 目录组织
 
@@ -15,7 +15,10 @@ configs/
     ├── e1-direct-loop-smoke.yaml
     ├── e1-gated-loop-smoke.yaml
     ├── e1-direct-loop.yaml      # 循环两轮、直接写回
-    └── e1-gated-loop.yaml       # 循环两轮、逐 token 门控写回
+    ├── e1-gated-loop.yaml       # 循环两轮、逐 token 门控写回
+    ├── e2-unrolled-loop2.yaml   # 6 层独立权重展开
+    ├── e3-baseline-budget-direct.yaml
+    └── e3-baseline-budget-gated.yaml
 ```
 
 独立权重展开与预算匹配模型加入后，再根据实际重复情况引入 `models/` 或 `tasks/` 公共片段。当前不为凑目录结构拆分配置。每次运行的完整解析结果会写入输出目录的 `resolved-config.json`。
@@ -60,5 +63,15 @@ configs/
 - `update`：`direct` 为候选状态直接写回，`gated` 为逐 token 门控混合。
 
 当前 E1 配置保留 4 个唯一层，只循环第 2–3 层两轮，因此前向层槽数为 6；直接写回没有额外门控参数，门控写回加入一个跨循环共享权重的门控网络。配置会拒绝超出唯一层数的共享范围、非法的写回类型，以及标准模型携带循环字段的组合。
+
+## 计算预算匹配
+
+`e2-unrolled-loop2` 使用 6 个独立权重的标准 Transformer 层，前向层槽数与两轮循环相同，训练步数同为 3000，但唯一参数更多。`e3-baseline-budget-direct` 和 `e3-baseline-budget-gated` 保持 4 层标准基线不变，通过调整优化步数匹配对应循环模型的估算训练计算量。
+
+```bash
+python -m loop_transformer.compute --config configs/experiments/e1-gated-loop.yaml
+```
+
+估算以单序列前向矩阵乘 FLOPs 为基础，再乘以批量大小、优化步数和种子数。它统计注意力和前馈网络的线性层、QK/AV 乘积、输出头及门控 MLP，不统计归一化、激活、softmax、嵌入查表和反向传播；因此预算匹配用于控制主要矩阵乘工作量，不替代实测耗时和显存。配置测试会检查展开模型与直接循环模型的前向计算量相同、预算匹配误差小于 0.1%，以及参数关系符合设计。
 
 配置快照属于运行产物；原始日志、检查点和大体积输出应位于 `.gitignore` 已排除的目录，不能提交到 Git。

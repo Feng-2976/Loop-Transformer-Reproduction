@@ -96,7 +96,7 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
 ## 开发与检查
 
-当前已提供首版模运算操作复合任务、标准 Transformer 基线、共享层循环的直接写回/逐 token 门控写回模型及最小训练/评测命令。独立权重展开、训练预算匹配模型和正式对照将在后续阶段加入。
+当前已提供首版模运算操作复合任务、标准 Transformer 基线、共享层循环的直接写回/逐 token 门控写回模型、独立权重展开配置、训练计算预算匹配配置及最小训练/评测命令。正式对照实验将在后续阶段运行。
 
 ```bash
 ruff check .
@@ -119,6 +119,19 @@ python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smok
 
 命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式配置包括基线 `e0-baseline.yaml`、直接写回 `e1-direct-loop.yaml` 和门控写回 `e1-gated-loop.yaml`；正式实验在完成额外对照和控制量检查后启动。
 
+当前公平对照配置：
+
+| 配置 | 作用 | 唯一参数量 | 前向层槽数/步 | 训练步数 |
+| --- | --- | --- | --- | --- |
+| `e0-baseline.yaml` | 标准基线、参数匹配参照 | 800,928 | 4 | 3000 |
+| `e1-direct-loop.yaml` | 共享中间层、直接写回两轮 | 800,928 | 6 | 3000 |
+| `e1-gated-loop.yaml` | 共享中间层、逐 token 门控写回两轮 | 833,953 | 6 | 3000 |
+| `e2-unrolled-loop2.yaml` | 独立权重展开、深度与计算量匹配 | 1,196,448 | 6 | 3000 |
+| `e3-baseline-budget-direct.yaml` | 匹配直接循环训练计算量的标准基线 | 800,928 | 4 | 4492 |
+| `e3-baseline-budget-gated.yaml` | 匹配门控循环训练计算量的标准基线 | 800,928 | 4 | 4740 |
+
+计算量使用 `python -m loop_transformer.compute --config <配置>` 复算。估算器统计前向矩阵乘 FLOPs，包括层投影、注意力乘积、前馈网络、输出头和门控网络；不统计归一化、激活、softmax、嵌入查表与反向传播。两条预算匹配配置与对应循环模型的估算训练计算量差异均小于 0.01%。
+
 提交代码前安装的 pre-commit 钩子会自动执行代码检查与格式化。团队分支、提交和实验记录要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 实验结果
@@ -137,10 +150,11 @@ python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smok
 - [x] 完成首版任务可学习性诊断
 - [x] 实现中间共享层循环、直接写回与逐 token 门控写回
 - [x] 完成循环/门控机制测试与 GPU 冒烟验证
+- [x] 建立独立权重展开与训练计算预算匹配配置
+- [x] 实现前向矩阵乘计算量估算与预算一致性测试
 - [ ] 补全组员姓名、学号与 GitHub 账号（分工已明确）
 - [ ] 建立远端公开仓库并配置主分支保护
 - [ ] 运行三种子的正式基线
-- [ ] 实现独立权重展开与训练预算匹配模型
 - [ ] 运行直接写回与门控写回的三种子正式对照
 - [ ] 完成对比实验、稳定性分析和结果可视化
 - [ ] 补充最终运行命令、实验结果、许可证来源和贡献记录
