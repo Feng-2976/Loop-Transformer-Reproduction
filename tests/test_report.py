@@ -1,6 +1,10 @@
 import json
 
+from loop_transformer.analyze import EXPERIMENT_ORDER, PAIRED_COMPARISONS
 from loop_transformer.report import (
+    COMPARISON_LABELS,
+    EXPERIMENT_COLORS,
+    EXPERIMENT_LABELS,
     _rolling_mean,
     render_markdown,
     summarize_diagnostics,
@@ -10,6 +14,12 @@ from loop_transformer.report import (
 def test_rolling_mean_matches_trailing_window() -> None:
     assert _rolling_mean([1.0, 2.0, 3.0, 4.0], 2) == [1.5, 2.5, 3.5]
     assert _rolling_mean([1.0, 2.0], 3) == [1.0, 2.0]
+
+
+def test_report_has_labels_and_colors_for_every_configured_comparison() -> None:
+    assert set(EXPERIMENT_ORDER) <= set(EXPERIMENT_LABELS)
+    assert set(EXPERIMENT_ORDER) <= set(EXPERIMENT_COLORS)
+    assert set(PAIRED_COMPARISONS) <= set(COMPARISON_LABELS)
 
 
 def test_markdown_includes_table_headings_for_empty_inputs() -> None:

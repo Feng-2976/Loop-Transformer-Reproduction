@@ -192,8 +192,9 @@ def _plot_test_accuracy(plt: Any, summary: dict[str, Any], output_directory: Pat
         summary["experiments"][experiment_id]["metrics"]["test_accuracy"]["std"] * 100
         for experiment_id in experiment_ids
     ]
-    figure, axis = plt.subplots(figsize=(9.5, 4.8))
     positions = list(range(len(experiment_ids)))
+    figure_height = max(4.8, 0.42 * len(experiment_ids) + 1.8)
+    figure, axis = plt.subplots(figsize=(9.5, figure_height))
     colors = [EXPERIMENT_COLORS[experiment_id] for experiment_id in experiment_ids]
     axis.barh(positions, means, color=colors, alpha=0.82, height=0.62)
     axis.errorbar(means, positions, xerr=deviations, fmt="none", ecolor="#222222", capsize=4)
