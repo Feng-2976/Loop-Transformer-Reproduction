@@ -117,7 +117,7 @@ python -m loop_transformer.train --config configs/experiments/e1-direct-loop-smo
 python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smoke.yaml
 ```
 
-命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式配置包括基线 `e0-baseline.yaml`、直接写回 `e1-direct-loop.yaml` 和门控写回 `e1-gated-loop.yaml`；正式实验在完成额外对照和控制量检查后启动。
+命令输出到已忽略的 `outputs/runs/<实验编号>/`，用于验证数据、训练和评价链路，不作为正式比较结果。正式配置包括基线 `e0-baseline.yaml`、直接写回 `e1-direct-loop.yaml` 和门控写回 `e1-gated-loop.yaml`；这三组配置已完成首轮三种子正式运行，独立展开与预算匹配配置待运行。
 
 当前公平对照配置：
 
@@ -136,7 +136,15 @@ python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smok
 
 ## 实验结果
 
-尚未开始实验。完成实验后应在本节或独立报告 Markdown 文件中记录环境、配置、随机种子、命令、原始指标、平均值与波动、图表和结论，并提供对应提交哈希。
+2026-12-16 在提交 `190567e` 上完成首轮三种子实验。数值为三个预选种子的均值 ± 样本标准差；每项均使用相同任务种子、数据和优化设置。
+
+| 实验 | 验证准确率 | 测试准确率 | 测试 4 步准确率 | 唯一参数量 |
+| --- | --- | --- | --- | --- |
+| [标准四层基线](experiments/records/e0-baseline.md) | 0.3958 ± 0.0332 | 0.4336 ± 0.0681 | 0.2917 ± 0.0361 | 800,928 |
+| [直接写回循环两轮](experiments/records/e1-direct-loop.md) | 0.3776 ± 0.0226 | 0.3841 ± 0.0328 | 0.1823 ± 0.0180 | 800,928 |
+| [门控写回循环两轮](experiments/records/e1-gated-loop.md) | 0.3906 ± 0.0684 | 0.3854 ± 0.0606 | 0.2031 ± 0.0681 | 833,953 |
+
+首轮结果显示：直接循环在相同参数和步数下没有超过标准基线，并消耗更多计算；门控与直接写回的平均测试准确率几乎相同，当前样本不足以判定门控带来稳定收益。测试集每个难度仅 64 条、每组只有三个种子，且尚未记录逐轮门控分布和隐藏状态诊断，因此这些是描述性初步结果，不作显著性结论。独立权重展开、训练预算匹配和稳定性指标将在后续实验补充。
 
 ## 当前进度
 
@@ -154,8 +162,8 @@ python -m loop_transformer.train --config configs/experiments/e1-gated-loop-smok
 - [x] 实现前向矩阵乘计算量估算与预算一致性测试
 - [ ] 补全组员姓名、学号与 GitHub 账号（分工已明确）
 - [ ] 建立远端公开仓库并配置主分支保护
-- [ ] 运行三种子的正式基线
-- [ ] 运行直接写回与门控写回的三种子正式对照
+- [x] 运行三种子的正式基线
+- [x] 运行直接写回与门控写回的三种子正式对照
 - [ ] 完成对比实验、稳定性分析和结果可视化
 - [ ] 补充最终运行命令、实验结果、许可证来源和贡献记录
 
