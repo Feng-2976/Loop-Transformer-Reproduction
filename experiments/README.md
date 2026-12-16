@@ -1,6 +1,6 @@
 # 实验目录与记录
 
-本目录保存实验编号、轻量级结果索引和可复现记录。当前六组主要配置均已完成三种子实验，门控/隐藏状态稳定性和统一可视化仍在后续计划中。
+本目录保存实验编号、轻量级结果索引和可复现记录。当前六组主要配置均已完成三种子实验，逐轮门控/隐藏状态诊断和统一可视化也已完成；循环轮数消融与最终报告仍在后续计划中。
 
 ## 建议结构
 
@@ -10,7 +10,7 @@
 experiments/
 ├── README.md
 ├── records/             # 每个正式实验一份 Markdown 记录
-├── results/             # 经核验的小型汇总表和图（需要时再提交）
+├── results/             # 由报告脚本生成的小型汇总表、统计 JSON 和图片
 └── scripts/             # 薄封装运行脚本；可复用逻辑位于 src/（需要时建立）
 outputs/
 └── runs/                # 生成产物，不进入 Git
@@ -18,7 +18,7 @@ outputs/
         └── seed-<n>/
 ```
 
-当前已建立 `records/` 保存正式实验记录；模型可复用逻辑位于 `src/`，暂不为每个实验复制运行脚本。需要实验专用编排时再建立 `scripts/`，不要提前加入空脚本或占位数据。
+当前已建立 `records/` 保存正式实验和诊断记录，并由 `python -m loop_transformer.report` 生成 `results/`。模型可复用逻辑位于 `src/`，暂不为每个实验复制运行脚本；需要实验专用编排时再建立 `scripts/`，不要提前加入空脚本或占位数据。
 
 ## 编号与状态
 
@@ -80,6 +80,14 @@ outputs/
 | e2-unrolled-loop2 | 已完成 | 独立权重相对共享权重的代价与参数节省 | 与 e1-direct-loop 深度、步数和计算量相同 | [记录](records/e2-unrolled-loop2.md) | [配置](../configs/experiments/e2-unrolled-loop2.yaml) |
 | e3-baseline-budget-direct | 已完成 | 同等训练计算预算下延长标准训练是否优于直接循环 | 与 e1-direct-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-direct.md) | [配置](../configs/experiments/e3-baseline-budget-direct.yaml) |
 | e3-baseline-budget-gated | 已完成 | 同等训练计算预算下延长标准训练是否优于门控循环 | 与 e1-gated-loop 估算计算量匹配 | [记录](records/e3-baseline-budget-gated.md) | [配置](../configs/experiments/e3-baseline-budget-gated.yaml) |
+
+辅助诊断复验不改变正式任务指标，单独归档：
+
+| 记录 | 状态 | 用途 | 原始诊断产物 |
+| --- | --- | --- | --- |
+| [稳定性诊断复验](records/stability-diagnostics.md) | 已完成 | 复验 `e0-baseline`、`e1-direct-loop`、`e1-gated-loop` 各三个种子的逐批波动、逐轮状态与门控分布 | `outputs/diagnostics/`（不进入 Git） |
+
+轻量级结果、配对统计和图表见 [results/README.md](results/README.md)。
 
 ## 结果解释底线
 
